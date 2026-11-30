@@ -27,7 +27,7 @@
 需要 Node.js 20 及以上。
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/germenwong/chameleon.git
 cd chameleon
 npm install
 npm start
