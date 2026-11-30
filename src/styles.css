@@ -1,0 +1,302 @@
+/* ---------------------------------------------------------------- */
+/* 基础                                                              */
+/* ---------------------------------------------------------------- */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 12px;
+  color: #e8eaed;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* 窗口重新获得焦点时，不要让按钮带上默认焦点环 */
+button:focus { outline: none; }
+
+/* 窗口本体：铺满窗口，无外描边 / 阴影 */
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #101216;
+}
+
+/* ---------------------------------------------------------------- */
+/* 顶部操作栏                                                        */
+/* ---------------------------------------------------------------- */
+
+.titlebar {
+  position: relative;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 12px;
+  background: #262a31;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  /* 拖动改成自己实现（见 renderer.js），这样才能知道"鼠标是否按住" */
+  -webkit-app-region: no-drag;
+}
+
+body[data-mode="moyu"] .titlebar {
+  background: #1d2026;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 58%;
+  font-size: clamp(11.5px, 3.4vw, 13.5px);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #fff;
+}
+
+.brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff7a1a;
+}
+
+.drag-fill { flex: 1; align-self: stretch; }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.tb-btn {
+  width: 28px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: #b7bec9;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.tb-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.tb-btn:active { background: rgba(255, 255, 255, 0.18); }
+.tb-btn.close:hover { background: #e81123; color: #fff; }
+.tb-btn.muted { color: #ff9f43; }
+
+/* 按钮图标统一描边风格 */
+.tb-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 静音：默认显示声波，静音时换成斜线 */
+.tb-btn svg .slash { opacity: 0; }
+.tb-btn.muted svg .wave { opacity: 0; }
+.tb-btn.muted svg .slash { opacity: 1; }
+
+/* 模式按钮：伪装 = 广告牌，摸鱼 = 小龙 */
+.tb-btn .icon-moyu { display: none; }
+body[data-mode="moyu"] .tb-btn .icon-ad { display: none; }
+body[data-mode="moyu"] .tb-btn .icon-moyu { display: block; }
+
+
+
+/* ---------------------------------------------------------------- */
+/* 网页区域                                                          */
+/* ---------------------------------------------------------------- */
+
+.stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #0b0c0f;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+/* 空状态 */
+.empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 40%, #1b2130, #0b0c0f 70%);
+}
+
+body.has-url .empty { display: none; }
+
+.empty-card {
+  width: 300px;
+  padding: 16px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.quick-links {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.quick-link {
+  font-size: 12px;
+  color: #7f8792;
+  transition: color 0.12s ease;
+}
+
+.quick-link:hover { color: #dfe3e8; }
+
+.empty-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e8eaed;
+}
+
+.empty-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #8b929e;
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ghost-btn {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: #dfe3e8;
+}
+
+.ghost-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.ghost-btn.subtle { border-color: transparent; background: transparent; color: #8b929e; }
+.ghost-btn.subtle:hover { color: #cfd4db; }
+
+/* 加载进度条 */
+.loadbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 9;
+  height: 2px;
+  width: 0;
+  background: linear-gradient(90deg, #ffbe3d, #ff7a1a);
+  opacity: 0;
+  transition: width 0.25s ease, opacity 0.25s ease;
+}
+
+body.loading .loadbar {
+  width: 70%;
+  opacity: 1;
+  animation: bar-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes bar-slide {
+  0%   { width: 12%; opacity: 0.6; }
+  55%  { width: 78%; opacity: 1; }
+  100% { width: 92%; opacity: 0.4; }
+}
+
+/* ---------------------------------------------------------------- */
+/* 伪装皮容器（内容由 skins.js 注入，每个皮自带作用域样式）            */
+/* ---------------------------------------------------------------- */
+
+.skin-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+body[data-mode="moyu"] .skin-layer { display: none; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 30;
+  transform: translate(-50%, 6px);
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 11.5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------------- */
+/* 自定义缩放热区                                                    */
+/* ---------------------------------------------------------------- */
+
+.rz {
+  position: absolute;
+  z-index: 6;
+  -webkit-app-region: no-drag;
+}
+
+/* 贴着屏幕的边不接管鼠标，光标也保持普通箭头 */
+.rz.disabled { pointer-events: none; }
+
+.rz-n  { top: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.rz-s  { bottom: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.rz-e  { right: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.rz-w  { left: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.rz-ne { top: 0; right: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+.rz-nw { top: 0; left: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.rz-se { bottom: 0; right: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.rz-sw { bottom: 0; left: 0; width: 10px; height: 10px; cursor: nesw-resize; }

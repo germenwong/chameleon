@@ -1,0 +1,35 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#184536"/>
+      <stop offset="1" stop-color="#0a1d17"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#6df3ad"/>
+      <stop offset="1" stop-color="#1c9659"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#bg)"/>
+
+  <!-- 卷尾（完整露出，右上） -->
+  <path d="M 726 556 C 862 556 900 430 806 392 C 738 364 692 420 726 462 C 752 494 800 482 792 450"
+        fill="none" stroke="url(#body)" stroke-width="52" stroke-linecap="round"/>
+
+  <!-- 腿 -->
+  <path d="M 470 660 l -6 74 M 626 664 l 6 74"
+        stroke="url(#body)" stroke-width="46" stroke-linecap="round" fill="none"/>
+
+  <!-- 身体 -->
+  <ellipse cx="548" cy="560" rx="212" ry="142" fill="url(#body)"/>
+
+  <!-- 头 -->
+  <circle cx="330" cy="520" r="126" fill="url(#body)"/>
+
+  <!-- 头冠 -->
+  <path d="M 286 416 C 316 340 386 330 432 388 C 392 386 348 396 316 418 Z" fill="url(#body)"/>
+
+  <!-- 眼 -->
+  <circle cx="296" cy="492" r="52" fill="#0a1d17"/>
+  <circle cx="296" cy="492" r="22" fill="#c9ffe5"/>
+</svg>

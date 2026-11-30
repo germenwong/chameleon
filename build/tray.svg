@@ -1,0 +1,29 @@
+<svg width="20" height="20" viewBox="218 338 700 414" xmlns="http://www.w3.org/2000/svg">
+  <!--
+    macOS 托盘图标规范：
+    1. 只取 alpha 通道（template image），颜色由系统按菜单栏明暗自动替换，所以这里统一填 #000；
+    2. 画布 16×16（@2x 32×32），内容尽量贴近边缘，不要留大片空白；
+    3. 细节（腿、眼睛高光）在 16px 下会糊，只保留能辨认的轮廓。
+  -->
+  <defs>
+    <mask id="eye">
+      <rect x="218" y="338" width="700" height="414" fill="#fff" />
+      <circle cx="296" cy="492" r="58" fill="#010101" />
+    </mask>
+  </defs>
+
+  <!-- 头冠 / 头 / 身体（眼睛挖空） -->
+  <g fill="#000" mask="url(#eye)">
+    <path d="M 286 416 C 316 340 386 330 432 388 C 392 386 348 396 316 418 Z" />
+    <circle cx="330" cy="520" r="126" />
+    <ellipse cx="548" cy="560" rx="212" ry="142" />
+  </g>
+
+  <!-- 腿 -->
+  <path d="M 470 660 l -6 74 M 626 664 l 6 74"
+        stroke="#000" stroke-width="46" stroke-linecap="round" fill="none" />
+
+  <!-- 卷尾 -->
+  <path d="M 726 556 C 862 556 900 430 806 392 C 738 364 692 420 726 462 C 752 494 800 482 792 450"
+        fill="none" stroke="#000" stroke-width="52" stroke-linecap="round" />
+</svg>

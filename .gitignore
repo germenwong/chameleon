@@ -1,0 +1,9 @@
+node_modules/
+release/
+dist/
+build/icon.icns
+build/icon.ico
+.DS_Store
+*.log
+.idea/
+.npmrc
