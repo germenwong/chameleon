@@ -10,6 +10,8 @@
     </linearGradient>
   </defs>
 
+  <!-- macOS 图标规范：圆角矩形占画布 824/1024，四周留 100px 透明边距 -->
+  <g transform="translate(100 100) scale(0.804)">
   <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#bg)"/>
 
   <!-- 卷尾（完整露出，右上） -->
@@ -32,4 +34,5 @@
   <!-- 眼 -->
   <circle cx="296" cy="492" r="52" fill="#0a1d17"/>
   <circle cx="296" cy="492" r="22" fill="#c9ffe5"/>
+  </g>
 </svg>
