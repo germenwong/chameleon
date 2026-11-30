@@ -237,7 +237,8 @@ function createWindow() {
   // 失焦即滑出（切到别的窗口就把小窗收干净）
   win.on('blur', () => {
     dragSession = null;
-    if (!uiState.hideOnBlur || peeking) return;
+    // 只有摸鱼模式才需要"有人来就收起来"；伪装模式就是一个普通窗口，失焦保持原样
+    if (!uiState.hideOnBlur || uiState.mode !== 'moyu' || peeking) return;
 
     cancelBlurHide();
 
@@ -827,7 +828,7 @@ function refreshTrayMenu() {
       click: (item) => setAlwaysOnTop(item.checked),
     },
     {
-      label: '失去焦点自动隐藏',
+      label: '摸鱼模式失焦自动隐藏',
       type: 'checkbox',
       checked: uiState.hideOnBlur,
       click: (item) => {
@@ -968,8 +969,14 @@ function registerIpc() {
 
   ipcMain.on('state:report', (_event, state) => {
     if (!state) return;
+
+    const wasMoyu = uiState.mode === 'moyu';
     if (state.mode === 'ad' || state.mode === 'moyu') uiState.mode = state.mode;
     if (typeof state.alwaysOnTop === 'boolean') uiState.alwaysOnTop = state.alwaysOnTop;
+
+    // 从摸鱼切回伪装：如果窗口正收在边缘，直接展开
+    if (wasMoyu && uiState.mode === 'ad' && peeking) revealWindow();
+
     refreshTrayMenu();
   });
 
