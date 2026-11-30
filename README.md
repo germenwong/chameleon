@@ -1,20 +1,31 @@
-# Chameleon
+<p align="center">
+  <img src="docs/images/logo.png" width="132" alt="Chameleon" />
+</p>
 
-把任意网页变成一个**能伪装成其他应用**的桌面小窗。
+<h1 align="center">Chameleon</h1>
 
-平时它就是一条终端日志、一块构建看板、一张 Excel 报表；想摸鱼时点一下标题栏，同一个窗口里放的就是你真正想看的网页。
+<p align="center">把任意网页伪装成终端日志、构建看板或 Excel 报表的桌面小窗</p>
 
-![终端皮肤](docs/images/skin-terminal.png)
+![Chameleon 悬浮窗](docs/images/desktop.png)
+
+---
+
+## 它是什么
+
+一个常驻桌面的小窗。表面上它是一段滚动中的 Gradle 日志、一块构建流水线看板、一张营收报表；点一下标题栏的小龙图标，同一个窗口里放的就是你真正想看的网页。
+
+伪装和网页是**同一个窗口**的两种状态：切换时不会重载网页，视频进度、登录状态都保留。
 
 ## 特性
 
-- **伪装皮**：内置 7 套 —— 终端日志、构建流水线、代码评审、数据看板、报表表格、需求文档、会员促销。全部本地渲染，不加载任何外部资源，切换时不重载网页。
-- **摸鱼模式**：一键切到网页本体，支持抖音 / B站 / YouTube 等网页版，桌面 UA + 自动缩放，小窗也能显示桌面版布局。
-- **贴边折叠**：窗口失焦后朝最近的一条边压扁收起，只留一个边缘小把手；点一下把手或托盘图标就能展开。
-- **托盘常驻**：左键唤回窗口，右键菜单里切换伪装皮、伪装/摸鱼模式、置顶、失焦自动隐藏。
-- **全局快捷键**：`F10` 在伪装与摸鱼之间切换（被占用时依次降级到 `F9`、`⌘⇧M`）。
-- **自由缩放**：宽度限制在 390px 到半个屏幕之间，高度最多到屏幕可用高度；贴着屏幕的边不会响应拖拽，避免和贴边冲突。
-- **轻量**：没有第三方运行时依赖，主进程就是一个 `main.js`。
+- **7 套伪装皮**：会员促销、终端日志、构建流水线、代码评审、数据看板、报表表格、需求文档。全部本地渲染，不请求任何外部资源。
+- **假得比较细**：标题栏文案和圆点颜色跟着皮变（穿帮点就在这），窗口比例、粘贴入口都按皮的场景调整。
+- **摸鱼模式**：一键切到网页本体，桌面 UA + 自动缩放，抖音 / B站 / YouTube 的桌面版布局都能塞进小窗。
+- **贴边折叠**：失焦后朝最近的一条边压扁收起，只留一个边缘小把手；点把手或托盘图标即可展开。
+- **切换网页**：标题栏最左边的房子按钮可以随时退回起始页，重新粘贴链接或点快捷入口，不用重启应用。
+- **托盘常驻**：左键唤回，右键菜单里可以切换伪装样式、伪装/摸鱼模式、窗口置顶、失焦自动隐藏，以及刷新网页。
+- **自由缩放**：宽度 390px 起、最多半个屏幕，高度最多到屏幕可用高度；贴着屏幕的那几条边不响应拖拽，避免和贴边冲突。
+- **零运行时依赖**：主进程就是一个 `main.js`，没有第三方 npm 包。
 
 ## 截图
 
@@ -37,15 +48,15 @@ npm start
 
 ## 打包
 
-各平台在自己的机器上打（不做交叉编译）：
+各平台在自己的机器上打（不做交叉编译），产物按平台分目录：
 
 ```bash
-npm run dist:mac     # 产物在 release/mac
-npm run dist:win     # 产物在 release/win（需要 Windows）
-npm run dist:linux   # 产物在 release/linux（需要 Linux）
+npm run dist:mac     # release/mac/
+npm run dist:win     # release/win/   （需要 Windows）
+npm run dist:linux   # release/linux/ （需要 Linux）
 ```
 
-产物包含安装包与免安装压缩包。图标资源由 `npm run icons` 从 `build/icon.svg`、`build/tray.svg` 生成。
+默认打包当前机器架构。改过 `build/icon.svg` 或 `build/tray.svg` 之后先跑一次 `npm run icons` 重新生成 PNG。
 
 ### macOS 未签名说明
 
@@ -61,14 +72,18 @@ npm run dist:linux   # 产物在 release/linux（需要 Linux）
 
 | 快捷键 | 作用 |
 | --- | --- |
-| `F10` / `F9` / `⌘⇧M` | 切换 伪装 / 摸鱼（系统级，焦点在网页里也生效） |
+| `F1` / `F9` / `⌘⇧M` | 切换 伪装 / 摸鱼（全局生效，注册失败时依次降级） |
 | `⌘[` / `⌘]` | 网页后退 / 前进 |
 | `⌘R` | 刷新网页 |
-| `⌘+` / `⌘-` / `⌘0` | 网页缩放 |
+| `⌘-` / `⌘=` / `⌘0` | 网页缩小 / 放大 / 重置 |
+| `⌘W` | 收起窗口 |
+| `⌘Q` | 退出 |
+
+网页快捷键通过应用菜单注册，需要窗口处于前台。
 
 ## 自定义伪装皮
 
-所有皮都在 `src/skins.js` 里，一个皮就是一个对象：
+所有皮都在 `src/skins.js`，一个皮就是一个对象：
 
 ```js
 {
@@ -81,26 +96,29 @@ npm run dist:linux   # 产物在 release/linux（需要 Linux）
 }
 ```
 
-往里加一项就会自动出现在托盘菜单里，选择会写进 `~/Library/Application Support/Chameleon/settings.json`。皮的内容按当前窗口自适应铺满（字号用 `clamp(px, vw, px)`），所以切换皮不会改变窗口尺寸。
+往里加一项就会自动出现在托盘菜单里，选择会写进 `~/Library/Application Support/Chameleon/settings.json`。
+
+皮的内容按当前窗口自适应铺满（字号用 `clamp(px, vw, px)`），所以切换皮不会改变窗口尺寸。
 
 ## 目录结构
 
 ```
-main.js              主进程：窗口 / 吸附折叠 / 托盘 / 快捷键 / 设置
-preload.js           外壳预加载：暴露给渲染进程的 IPC
-handle-preload.js    边缘把手窗口的预加载
-src/index.html       窗口外壳结构
-src/renderer.js      外壳交互：皮肤切换、模式切换、缩放、拖拽
-src/skins.js         伪装皮定义（主进程与渲染进程共用）
-src/styles.css       外壳样式
-src/handle.*         折叠后的小把手
-build/               logo 与托盘图标的 SVG 源文件
-scripts/gen-icons.js 从 SVG 生成 PNG（依赖本机 Chrome）
+main.js               主进程：窗口 / 贴边折叠 / 托盘 / 快捷键 / 设置
+preload.js            外壳预加载：暴露给渲染进程的 IPC
+handle-preload.js     边缘小把手的预加载
+src/index.html        窗口外壳结构
+src/renderer.js       外壳交互：皮肤、模式、缩放、拖拽窗口
+src/skins.js          伪装皮定义（主进程与渲染进程共用）
+src/styles.css        外壳样式
+src/handle.html/css/js  折叠后的小把手
+build/                logo 与托盘图标的 SVG 源文件
+scripts/gen-icons.js  从 SVG 生成 PNG（依赖本机 Chrome）
+docs/images/          README 用的截图
 ```
 
 ## 免责声明
 
-本项目仅为个人学习与桌面工具开发的实践，请遵守所在公司的设备与网络使用规定。内置网页的版权归各站点所有，本工具不提供任何内容源。
+本项目是个人桌面工具开发的实践，请遵守所在公司的设备与网络使用规定。内置网页的版权归各站点所有，本工具不提供任何内容源。
 
 ## License
 
