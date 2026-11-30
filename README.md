@@ -6,6 +6,12 @@
 
 <p align="center">把任意网页伪装成终端日志、构建看板或 Excel 报表的桌面小窗</p>
 
+<p align="center">
+  <a href="https://github.com/germenwong/chameleon/releases/latest">
+    <img src="https://img.shields.io/badge/下载-macOS%20(Apple%20Silicon)-2ea44f?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS 版" />
+  </a>
+</p>
+
 ![Chameleon 悬浮窗](docs/images/desktop.png)
 
 ---
@@ -39,7 +45,9 @@
 
 ## 快速开始
 
-需要 Node.js 20 及以上。
+**只想用**：到 [Releases](https://github.com/germenwong/chameleon/releases/latest) 下载 macOS 安装包（目前只提供 Apple Silicon 版本），双击 dmg 拖进 Applications 即可。
+
+**想改代码**：需要 Node.js 20 及以上。
 
 ```bash
 git clone https://github.com/germenwong/chameleon.git
