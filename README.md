@@ -29,9 +29,13 @@
 
 ## 截图
 
-| 起始页（摸鱼模式） | 数据看板皮肤 |
+| 摸鱼模式：抖音 | 伪装模式：数据看板 |
 | --- | --- |
-| ![起始页](docs/images/home.png) | ![数据看板](docs/images/skin-dashboard.png) |
+| ![摸鱼模式](docs/images/moyu.png) | ![数据看板](docs/images/skin-dashboard.png) |
+
+起始页：粘贴链接，或点下面的快捷入口
+
+![起始页](docs/images/home.png)
 
 ## 快速开始
 
