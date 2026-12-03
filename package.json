@@ -9,9 +9,9 @@
     "restart": "pkill -f \"$PWD/node_modules/electron\" || true; sleep 0.6; electron .",
     "icons": "node scripts/gen-icons.js",
     "dist": "electron-builder",
-    "dist:mac": "electron-builder --mac -c.directories.output=release/mac",
-    "dist:win": "electron-builder --win -c.directories.output=release/win",
-    "dist:linux": "electron-builder --linux -c.directories.output=release/linux"
+    "dist:mac": "electron-builder --mac -c.directories.output=release/mac --publish never",
+    "dist:win": "electron-builder --win -c.directories.output=release/win --publish never",
+    "dist:linux": "electron-builder --linux -c.directories.output=release/linux --publish never"
   },
   "devDependencies": {
     "electron": "45.5.0",
