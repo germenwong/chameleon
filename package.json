@@ -64,5 +64,8 @@
       "artifactName": "${productName}-${version}-portable.${ext}"
     }
   },
-  "author": "hgm"
+  "author": {
+    "name": "germenwong",
+    "email": "germenwong@gmail.com"
+  }
 }
