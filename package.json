@@ -1,6 +1,6 @@
 {
   "name": "chameleon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "A floating web window that can disguise itself as other desktop apps.",
   "main": "main.js",
@@ -49,7 +49,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-setup.${ext}"
     },
     "linux": {
       "target": [
@@ -58,6 +59,9 @@
       ],
       "icon": "build/icon.png",
       "category": "Utility"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
     }
   },
   "author": "hgm"
