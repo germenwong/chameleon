@@ -343,17 +343,14 @@ window.addEventListener('focus', () => {
   if (active && active.tagName === 'BUTTON') active.blur();
 });
 
-/* 快捷键（焦点在外壳时生效） */
+/* 其余快捷键由主进程统一处理（可在设置里改），这里只留 UA 切换 */
 window.addEventListener('keydown', (event) => {
   const mod = event.metaKey || event.ctrlKey;
   if (!mod) return;
-  const key = event.key.toLowerCase();
-
-  if (key === 'r') { event.preventDefault(); reload(); return; }
-  if (key === '0') { event.preventDefault(); setZoom(DEFAULT_ZOOM); return; }
-  if (event.key === '=' || event.key === '+') { event.preventDefault(); setZoom(state.zoom + ZOOM_STEP); return; }
-  if (event.key === '-') { event.preventDefault(); setZoom(state.zoom - ZOOM_STEP); return; }
-  if (event.shiftKey && key === 'u') { event.preventDefault(); toggleUA(); }
+  if (event.shiftKey && event.key.toLowerCase() === 'u') {
+    event.preventDefault();
+    toggleUA();
+  }
 });
 
 /* ------------------------------------------------------------------ */

@@ -73,6 +73,10 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(bootstrap);
 }
 
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() === 'webview') attachShortcutKeys(contents);
+});
+
 function bootstrap() {
   loadSettings();
   registerIpc();
@@ -97,8 +101,11 @@ function loadSettings() {
     if (typeof saved.skin === 'string' && SKINS.some((item) => item.id === saved.skin)) {
       uiState.skin = saved.skin;
     }
-    if ('modeShortcut' in saved) {
-      preferredShortcut = saved.modeShortcut === null ? null : String(saved.modeShortcut);
+    if (saved.shortcuts && typeof saved.shortcuts === 'object') {
+      for (const action of SHORTCUT_ACTIONS) {
+        const value = saved.shortcuts[action.id];
+        if (typeof value === 'string' && value) shortcuts[action.id] = value;
+      }
     }
   } catch (_) {
     // 第一次启动没有配置文件，用默认皮
@@ -108,8 +115,7 @@ function loadSettings() {
 function persistSettings() {
   try {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    const payload = { skin: uiState.skin };
-    if (preferredShortcut !== undefined) payload.modeShortcut = preferredShortcut;
+    const payload = { skin: uiState.skin, shortcuts };
     fs.writeFileSync(settingsFile(), JSON.stringify(payload, null, 2));
   } catch (err) {
     console.warn('[settings] 保存失败', err.message);
@@ -128,78 +134,45 @@ function setSkin(id) {
 /* 全局快捷键                                                          */
 /* ------------------------------------------------------------------ */
 
-// 模式切换是"随时一键伪装"，必须系统级生效（焦点在网页/IDE 里也要能用）
-// 默认用组合键，避免劫持 F1 这类单键（会影响 IDE / 浏览器的帮助键）
-const MODE_SHORTCUTS = ['CommandOrControl+Shift+M', 'F9'];
-// 托盘里可选的预设
-const SHORTCUT_PRESETS = [
-  'CommandOrControl+Shift+M',
-  'CommandOrControl+Shift+K',
-  'CommandOrControl+Shift+J',
-  'F9',
-  'F10',
+// 所有动作的快捷键都可在「设置」里改，统一在这里定义
+const SHORTCUT_ACTIONS = [
+  { id: 'mode', label: '切换 伪装 / 摸鱼', def: 'CommandOrControl+Shift+M', global: true },
+  { id: 'back', label: '网页后退', def: 'CommandOrControl+[' },
+  { id: 'forward', label: '网页前进', def: 'CommandOrControl+]' },
+  { id: 'reload', label: '刷新网页', def: 'CommandOrControl+R' },
+  { id: 'zoomIn', label: '放大网页', def: 'CommandOrControl+=' },
+  { id: 'zoomOut', label: '缩小网页', def: 'CommandOrControl+-' },
+  { id: 'zoomReset', label: '缩放重置', def: 'CommandOrControl+0' },
+  { id: 'hide', label: '收起窗口', def: 'CommandOrControl+W' },
+  { id: 'quit', label: '退出应用', def: 'CommandOrControl+Q' },
 ];
-let modeShortcut = null;
-// undefined = 未设置（用默认并自动降级），null = 用户关闭，字符串 = 用户指定
-let preferredShortcut;
 
-function registerModeShortcut(accelerator) {
-  if (!accelerator) return false;
+const DEFAULT_SHORTCUTS = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action.id, action.def]));
+let shortcuts = { ...DEFAULT_SHORTCUTS };
+let modeShortcut = null;
+
+function registerGlobalShortcut() {
+  if (modeShortcut) {
+    try {
+      globalShortcut.unregister(modeShortcut);
+    } catch (_) {
+      // ignore
+    }
+    modeShortcut = null;
+  }
+
+  const accelerator = shortcuts.mode;
+  if (!accelerator) return;
+
   try {
     if (globalShortcut.register(accelerator, () => sendCommand('mode:toggle'))) {
       modeShortcut = accelerator;
-      return true;
+    } else {
+      console.warn('[shortcut] 全局快捷键注册失败', accelerator);
     }
   } catch (err) {
-    console.warn('[shortcut] 注册失败', accelerator, err.message);
+    console.warn('[shortcut] 全局快捷键注册异常', accelerator, err.message);
   }
-  return false;
-}
-
-function clearModeShortcut() {
-  if (!modeShortcut) return;
-  try {
-    globalShortcut.unregister(modeShortcut);
-  } catch (_) {
-    // ignore
-  }
-  modeShortcut = null;
-}
-
-function registerGlobalShortcut() {
-  clearModeShortcut();
-
-  if (preferredShortcut) {
-    if (registerModeShortcut(preferredShortcut)) return;
-    // 用户设的键被占用，退回默认
-    preferredShortcut = undefined;
-  }
-  if (preferredShortcut === null) return;
-
-  for (const accelerator of MODE_SHORTCUTS) {
-    if (registerModeShortcut(accelerator)) return;
-  }
-  console.warn('[shortcut] 模式切换全局快捷键都没注册上，可能被其他程序占用');
-}
-
-/** 用户在托盘里选了新的快捷键（null = 关闭） */
-function setModeShortcut(accelerator) {
-  const prevPreferred = preferredShortcut;
-  const prevActual = modeShortcut;
-
-  clearModeShortcut();
-
-  if (accelerator && !registerModeShortcut(accelerator)) {
-    preferredShortcut = prevPreferred;
-    if (prevActual) registerModeShortcut(prevActual);
-    sendCommand(`toast:快捷键 ${shortcutLabel(accelerator)} 已被其他程序占用`);
-    refreshTrayMenu();
-    return;
-  }
-
-  preferredShortcut = accelerator;
-  persistSettings();
-  refreshTrayMenu();
 }
 
 /** 'CommandOrControl+Shift+M' → '⌘⇧M' / 'Ctrl+Shift+M' */
@@ -210,8 +183,75 @@ function shortcutLabel(accelerator) {
     return parts.map((part) => (part === 'CommandOrControl' ? 'Ctrl' : part)).join('+');
   }
   return parts
-    .map((part) => ({ CommandOrControl: '⌘', Shift: '⇧', Alt: '⌥', Control: '⌃' }[part] || part))
+    .map((part) => ({
+      CommandOrControl: '⌘',
+      Command: '⌘',
+      Shift: '⇧',
+      Alt: '⌥',
+      Control: '⌃',
+    }[part] || part))
     .join('');
+}
+
+/** 'CommandOrControl+=` → { key: '=', meta: true, ... } */
+function parseAccelerator(accelerator) {
+  const parts = String(accelerator || '').split('+').filter(Boolean);
+  const key = (parts.pop() || '').toLowerCase();
+  const mods = parts.map((part) => part.toLowerCase());
+  const isMac = process.platform === 'darwin';
+
+  return {
+    key,
+    meta: mods.includes('command') || mods.includes('cmd') || (mods.includes('commandorcontrol') && isMac),
+    control: mods.includes('control') || mods.includes('ctrl') || (mods.includes('commandorcontrol') && !isMac),
+    alt: mods.includes('alt') || mods.includes('option'),
+    shift: mods.includes('shift'),
+  };
+}
+
+function inputMatches(input, accelerator) {
+  const want = parseAccelerator(accelerator);
+  if (!want.key) return false;
+  if (String(input.key || '').toLowerCase() !== want.key) return false;
+
+  return Boolean(input.meta) === want.meta
+    && Boolean(input.control) === want.control
+    && Boolean(input.alt) === want.alt
+    && Boolean(input.shift) === want.shift;
+}
+
+function runShortcutAction(id) {
+  switch (id) {
+    case 'back': sendCommand('back'); break;
+    case 'forward': sendCommand('forward'); break;
+    case 'reload': sendCommand('reload'); break;
+    case 'zoomIn': sendCommand('zoom:in'); break;
+    case 'zoomOut': sendCommand('zoom:out'); break;
+    case 'zoomReset': sendCommand('zoom:reset'); break;
+    case 'hide': hideAnimated(); break;
+    case 'quit': quitting = true; app.quit(); break;
+    default: break;
+  }
+}
+
+function handleShortcutInput(input) {
+  for (const action of SHORTCUT_ACTIONS) {
+    // 全局快捷键由 globalShortcut 处理，这里只管窗口内的
+    if (action.global) continue;
+    if (inputMatches(input, shortcuts[action.id])) {
+      runShortcutAction(action.id);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 外壳和 webview 都要挂：焦点在网页里时，按键只会进 guest 的 webContents */
+function attachShortcutKeys(contents) {
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (handleShortcutInput(input)) event.preventDefault();
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -252,6 +292,7 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  attachShortcutKeys(win.webContents);
 
   win.once('ready-to-show', () => {
     applyAlwaysOnTop();
@@ -900,35 +941,14 @@ function refreshTrayMenu() {
     {
       label: '快捷键',
       submenu: [
-        {
-          label: `模式切换（全局，当前 ${modeShortcut ? shortcutLabel(modeShortcut) : '未注册'}）`,
+        { label: '设置…', click: openSettings },
+        { type: 'separator' },
+        ...SHORTCUT_ACTIONS.map((action) => ({
+          label: action.label,
+          accelerator: shortcuts[action.id],
           enabled: false,
-        },
-        ...SHORTCUT_PRESETS.map((accelerator) => ({
-          label: `  ${shortcutLabel(accelerator)}`,
-          type: 'radio',
-          checked: preferredShortcut === accelerator,
           registerAccelerator: false,
-          click: () => setModeShortcut(accelerator),
         })),
-        {
-          label: '  关闭',
-          type: 'radio',
-          checked: preferredShortcut === null,
-          click: () => setModeShortcut(null),
-        },
-        { type: 'separator' },
-        { label: '网页（窗口在前台时）', enabled: false },
-        { label: '后退', accelerator: 'CommandOrControl+[', enabled: false, registerAccelerator: false },
-        { label: '前进', accelerator: 'CommandOrControl+]', enabled: false, registerAccelerator: false },
-        { label: '刷新', accelerator: 'CommandOrControl+R', enabled: false, registerAccelerator: false },
-        { label: '缩小', accelerator: 'CommandOrControl+-', enabled: false, registerAccelerator: false },
-        { label: '放大', accelerator: 'CommandOrControl+=', enabled: false, registerAccelerator: false },
-        { label: '缩放重置', accelerator: 'CommandOrControl+0', enabled: false, registerAccelerator: false },
-        { type: 'separator' },
-        { label: '窗口', enabled: false },
-        { label: '收起窗口', accelerator: 'CommandOrControl+W', enabled: false, registerAccelerator: false },
-        { label: '退出', accelerator: 'CommandOrControl+Q', enabled: false, registerAccelerator: false },
       ],
     },
     { label: '刷新网页', click: () => sendCommand('reload') },
@@ -951,6 +971,38 @@ function sendCommand(cmd) {
 /* 应用菜单 / 权限                                                      */
 /* ------------------------------------------------------------------ */
 
+let settingsWin = null;
+
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+
+  settingsWin = new BrowserWindow({
+    width: 440,
+    height: 620,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    title: 'Chameleon 设置',
+    backgroundColor: '#15171b',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'settings-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  settingsWin.loadFile(path.join(__dirname, 'src', 'settings.html'));
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+  });
+}
+
 function buildAppMenu() {
   if (process.platform !== 'darwin') {
     // 无边框窗口不需要菜单栏
@@ -964,23 +1016,23 @@ function buildAppMenu() {
         submenu: [
           { role: 'about' },
           { type: 'separator' },
-          { label: '隐藏窗口', accelerator: 'Cmd+W', click: () => hideAnimated() },
+          { label: '隐藏窗口', click: () => hideAnimated() },
           { type: 'separator' },
-          { label: '退出', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit(); } },
+          { label: '退出', click: () => { quitting = true; app.quit(); } },
         ],
       },
       { role: 'editMenu' },
       {
         label: '视图',
         submenu: [
-          { label: '后退', accelerator: 'Cmd+[', click: () => sendCommand('back') },
-          { label: '前进', accelerator: 'Cmd+]', click: () => sendCommand('forward') },
-          { label: '刷新网页', accelerator: 'Cmd+R', click: () => sendCommand('reload') },
+          { label: '后退', click: () => sendCommand('back') },
+          { label: '前进', click: () => sendCommand('forward') },
+          { label: '刷新网页', click: () => sendCommand('reload') },
           { type: 'separator' },
           { label: `切换模式（全局 ${shortcutLabel(modeShortcut)}）`, click: () => sendCommand('mode:toggle') },
-          { label: '缩小网页', accelerator: 'Cmd+-', click: () => sendCommand('zoom:out') },
-          { label: '放大网页', accelerator: 'Cmd+=', click: () => sendCommand('zoom:in') },
-          { label: '缩放重置', accelerator: 'Cmd+0', click: () => sendCommand('zoom:reset') },
+          { label: '缩小网页', click: () => sendCommand('zoom:out') },
+          { label: '放大网页', click: () => sendCommand('zoom:in') },
+          { label: '缩放重置', click: () => sendCommand('zoom:reset') },
         ],
       },
       { role: 'windowMenu' },
@@ -1058,6 +1110,67 @@ function registerIpc() {
   ipcMain.on('handle:restore', (event) => {
     if (!handleWin || handleWin.isDestroyed() || event.sender !== handleWin.webContents) return;
     revealWindow();
+  });
+
+  ipcMain.handle('shortcuts:get', () => ({
+    actions: SHORTCUT_ACTIONS.map(({ id, label }) => ({ id, label })),
+    values: { ...shortcuts },
+  }));
+
+  ipcMain.handle('shortcuts:set', (_event, payload) => {
+    const { id, accelerator } = payload || {};
+    const action = SHORTCUT_ACTIONS.find((item) => item.id === id);
+    if (!action) return { ok: false, reason: '未知的快捷键' };
+    if (!accelerator) return { ok: false, reason: '无效的快捷键' };
+
+    const duplicated = SHORTCUT_ACTIONS.find(
+      (item) => item.id !== id && shortcuts[item.id] === accelerator,
+    );
+    if (duplicated) return { ok: false, reason: `已被「${duplicated.label}」占用` };
+
+    // 全局快捷键要先确认系统能注册
+    if (action.global) {
+      const previous = modeShortcut;
+      if (previous) {
+        try {
+          globalShortcut.unregister(previous);
+        } catch (_) {
+          // ignore
+        }
+      }
+
+      let ok = false;
+      try {
+        ok = globalShortcut.register(accelerator, () => sendCommand('mode:toggle'));
+      } catch (_) {
+        ok = false;
+      }
+
+      if (!ok) {
+        if (previous) globalShortcut.register(previous, () => sendCommand('mode:toggle'));
+        modeShortcut = previous || null;
+        return { ok: false, reason: '被其他程序占用' };
+      }
+      modeShortcut = accelerator;
+    }
+
+    shortcuts[id] = accelerator;
+    persistSettings();
+    refreshTrayMenu();
+    return { ok: true };
+  });
+
+  ipcMain.handle('shortcuts:reset', () => {
+    shortcuts = { ...DEFAULT_SHORTCUTS };
+    registerGlobalShortcut();
+    persistSettings();
+    refreshTrayMenu();
+    return { ok: true, values: { ...shortcuts } };
+  });
+
+  ipcMain.handle('settings:close', () => {
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
+    return { ok: true };
   });
 
   ipcMain.on('state:report', (_event, state) => {
