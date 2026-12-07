@@ -1123,6 +1123,13 @@ function registerIpc() {
     if (!action) return { ok: false, reason: '未知的快捷键' };
     if (!accelerator) return { ok: false, reason: '无效的快捷键' };
 
+    const parsed = parseAccelerator(accelerator);
+    const hasModifier = parsed.meta || parsed.control || parsed.alt || parsed.shift;
+    const isFunctionKey = /^f\d{1,2}$/.test(parsed.key);
+    if (!hasModifier && !isFunctionKey) {
+      return { ok: false, reason: '普通按键需要配合 ⌘ / ⌃ / ⌥ / ⇧ 使用' };
+    }
+
     const duplicated = SHORTCUT_ACTIONS.find(
       (item) => item.id !== id && shortcuts[item.id] === accelerator,
     );

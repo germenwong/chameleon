@@ -76,8 +76,9 @@ function toAccelerator(event) {
   else if (key.length === 1) parts.push(key.toUpperCase());
   else parts.push(key);
 
-  // 至少要有修饰键，避免把普通字母绑成全局快捷键
-  if (parts.length < 2) return null;
+  // 功能键可以单独使用；普通字母/数字必须带修饰键，否则会吃掉网页里的正常输入
+  const isFunctionKey = /^F\d{1,2}$/i.test(key);
+  if (parts.length < 2 && !isFunctionKey) return null;
   return parts.join('+');
 }
 
