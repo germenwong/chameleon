@@ -316,6 +316,11 @@ window.desktop.onCommand((cmd) => {
     return;
   }
 
+  if (typeof cmd === 'string' && cmd.startsWith('toast:')) {
+    toast(cmd.slice(6));
+    return;
+  }
+
   switch (cmd) {
     case 'mode:ad': applyMode('ad'); break;
     case 'mode:moyu': applyMode('moyu'); break;

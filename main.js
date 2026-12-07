@@ -97,6 +97,9 @@ function loadSettings() {
     if (typeof saved.skin === 'string' && SKINS.some((item) => item.id === saved.skin)) {
       uiState.skin = saved.skin;
     }
+    if ('modeShortcut' in saved) {
+      preferredShortcut = saved.modeShortcut === null ? null : String(saved.modeShortcut);
+    }
   } catch (_) {
     // 第一次启动没有配置文件，用默认皮
   }
@@ -105,7 +108,9 @@ function loadSettings() {
 function persistSettings() {
   try {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify({ skin: uiState.skin }, null, 2));
+    const payload = { skin: uiState.skin };
+    if (preferredShortcut !== undefined) payload.modeShortcut = preferredShortcut;
+    fs.writeFileSync(settingsFile(), JSON.stringify(payload, null, 2));
   } catch (err) {
     console.warn('[settings] 保存失败', err.message);
   }
@@ -124,22 +129,77 @@ function setSkin(id) {
 /* ------------------------------------------------------------------ */
 
 // 模式切换是"随时一键伪装"，必须系统级生效（焦点在网页/IDE 里也要能用）
-// 单键优先（F10 在 IDEA / 系统里都很空），注册失败再逐个降级
-const MODE_SHORTCUTS = ['F1', 'F9', 'CommandOrControl+Shift+M'];
+// 默认用组合键，避免劫持 F1 这类单键（会影响 IDE / 浏览器的帮助键）
+const MODE_SHORTCUTS = ['CommandOrControl+Shift+M', 'F9'];
+// 托盘里可选的预设
+const SHORTCUT_PRESETS = [
+  'CommandOrControl+Shift+M',
+  'CommandOrControl+Shift+K',
+  'CommandOrControl+Shift+J',
+  'F9',
+  'F10',
+];
 let modeShortcut = null;
+// undefined = 未设置（用默认并自动降级），null = 用户关闭，字符串 = 用户指定
+let preferredShortcut;
+
+function registerModeShortcut(accelerator) {
+  if (!accelerator) return false;
+  try {
+    if (globalShortcut.register(accelerator, () => sendCommand('mode:toggle'))) {
+      modeShortcut = accelerator;
+      return true;
+    }
+  } catch (err) {
+    console.warn('[shortcut] 注册失败', accelerator, err.message);
+  }
+  return false;
+}
+
+function clearModeShortcut() {
+  if (!modeShortcut) return;
+  try {
+    globalShortcut.unregister(modeShortcut);
+  } catch (_) {
+    // ignore
+  }
+  modeShortcut = null;
+}
 
 function registerGlobalShortcut() {
+  clearModeShortcut();
+
+  if (preferredShortcut) {
+    if (registerModeShortcut(preferredShortcut)) return;
+    // 用户设的键被占用，退回默认
+    preferredShortcut = undefined;
+  }
+  if (preferredShortcut === null) return;
+
   for (const accelerator of MODE_SHORTCUTS) {
-    try {
-      if (globalShortcut.register(accelerator, () => sendCommand('mode:toggle'))) {
-        modeShortcut = accelerator;
-        return;
-      }
-    } catch (err) {
-      console.warn('[shortcut] 注册失败', accelerator, err.message);
-    }
+    if (registerModeShortcut(accelerator)) return;
   }
   console.warn('[shortcut] 模式切换全局快捷键都没注册上，可能被其他程序占用');
+}
+
+/** 用户在托盘里选了新的快捷键（null = 关闭） */
+function setModeShortcut(accelerator) {
+  const prevPreferred = preferredShortcut;
+  const prevActual = modeShortcut;
+
+  clearModeShortcut();
+
+  if (accelerator && !registerModeShortcut(accelerator)) {
+    preferredShortcut = prevPreferred;
+    if (prevActual) registerModeShortcut(prevActual);
+    sendCommand(`toast:快捷键 ${shortcutLabel(accelerator)} 已被其他程序占用`);
+    refreshTrayMenu();
+    return;
+  }
+
+  preferredShortcut = accelerator;
+  persistSettings();
+  refreshTrayMenu();
 }
 
 /** 'CommandOrControl+Shift+M' → '⌘⇧M' / 'Ctrl+Shift+M' */
@@ -837,7 +897,24 @@ function refreshTrayMenu() {
         refreshTrayMenu();
       },
     },
-    { label: `模式切换快捷键：${shortcutLabel(modeShortcut)}`, enabled: false },
+    {
+      label: `模式切换快捷键：${modeShortcut ? shortcutLabel(modeShortcut) : '未注册'}`,
+      submenu: [
+        ...SHORTCUT_PRESETS.map((accelerator) => ({
+          label: shortcutLabel(accelerator),
+          type: 'radio',
+          checked: preferredShortcut === accelerator,
+          click: () => setModeShortcut(accelerator),
+        })),
+        { type: 'separator' },
+        {
+          label: '关闭',
+          type: 'radio',
+          checked: preferredShortcut === null,
+          click: () => setModeShortcut(null),
+        },
+      ],
+    },
     { label: '刷新网页', click: () => sendCommand('reload') },
     { type: 'separator' },
     {
