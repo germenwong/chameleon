@@ -81,7 +81,7 @@ function bootstrap() {
   loadSettings();
   registerIpc();
   grantPermissions();
-  registerGlobalShortcut();
+  registerGlobalShortcuts();
   createWindow();
   createTray();
   buildAppMenu();
@@ -137,6 +137,7 @@ function setSkin(id) {
 // 所有动作的快捷键都可在「设置」里改，统一在这里定义
 const SHORTCUT_ACTIONS = [
   { id: 'mode', label: '切换 伪装 / 摸鱼', def: 'CommandOrControl+Shift+M', global: true },
+  { id: 'fold', label: '折叠 / 展开', def: 'F2', global: true },
   { id: 'back', label: '网页后退', def: 'CommandOrControl+[' },
   { id: 'forward', label: '网页前进', def: 'CommandOrControl+]' },
   { id: 'reload', label: '刷新网页', def: 'CommandOrControl+R' },
@@ -151,28 +152,43 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [a
 let shortcuts = { ...DEFAULT_SHORTCUTS };
 let modeShortcut = null;
 
-function registerGlobalShortcut() {
-  if (modeShortcut) {
+let registeredGlobalShortcuts = [];
+
+function registerGlobalShortcuts() {
+  for (const { accelerator } of registeredGlobalShortcuts) {
     try {
-      globalShortcut.unregister(modeShortcut);
+      globalShortcut.unregister(accelerator);
     } catch (_) {
       // ignore
     }
-    modeShortcut = null;
   }
+  registeredGlobalShortcuts = [];
 
-  const accelerator = shortcuts.mode;
-  if (!accelerator) return;
+  for (const action of SHORTCUT_ACTIONS) {
+    if (!action.global) continue;
 
-  try {
-    if (globalShortcut.register(accelerator, () => sendCommand('mode:toggle'))) {
-      modeShortcut = accelerator;
-    } else {
-      console.warn('[shortcut] 全局快捷键注册失败', accelerator);
+    const accelerator = shortcuts[action.id];
+    if (!accelerator) continue;
+
+    try {
+      if (globalShortcut.register(accelerator, () => runGlobalAction(action.id))) {
+        registeredGlobalShortcuts.push({ accelerator, actionId: action.id });
+      } else {
+        console.warn('[shortcut] 全局快捷键注册失败', action.label, accelerator);
+      }
+    } catch (err) {
+      console.warn('[shortcut] 全局快捷键注册异常', action.label, accelerator, err.message);
     }
-  } catch (err) {
-    console.warn('[shortcut] 全局快捷键注册异常', accelerator, err.message);
   }
+
+  modeShortcut = shortcuts.mode && registeredGlobalShortcuts.some((item) => item.actionId === 'mode')
+    ? shortcuts.mode
+    : null;
+}
+
+function runGlobalAction(id) {
+  if (id === 'mode') sendCommand('mode:toggle');
+  else if (id === 'fold') toggleWindow();
 }
 
 /** 'CommandOrControl+Shift+M' → '⌘⇧M' / 'Ctrl+Shift+M' */
@@ -1135,30 +1151,20 @@ function registerIpc() {
     );
     if (duplicated) return { ok: false, reason: `已被「${duplicated.label}」占用` };
 
-    // 全局快捷键要先确认系统能注册
+    // 全局快捷键要先确认系统能注册（整组重新注册，失败就回滚）
     if (action.global) {
-      const previous = modeShortcut;
-      if (previous) {
-        try {
-          globalShortcut.unregister(previous);
-        } catch (_) {
-          // ignore
-        }
-      }
+      const previous = shortcuts[id];
+      shortcuts[id] = accelerator;
+      registerGlobalShortcuts();
 
-      let ok = false;
-      try {
-        ok = globalShortcut.register(accelerator, () => sendCommand('mode:toggle'));
-      } catch (_) {
-        ok = false;
-      }
-
-      if (!ok) {
-        if (previous) globalShortcut.register(previous, () => sendCommand('mode:toggle'));
-        modeShortcut = previous || null;
+      const applied = registeredGlobalShortcuts.some(
+        (item) => item.actionId === id && item.accelerator === accelerator,
+      );
+      if (!applied) {
+        shortcuts[id] = previous;
+        registerGlobalShortcuts();
         return { ok: false, reason: '被其他程序占用' };
       }
-      modeShortcut = accelerator;
     }
 
     shortcuts[id] = accelerator;
@@ -1169,7 +1175,7 @@ function registerIpc() {
 
   ipcMain.handle('shortcuts:reset', () => {
     shortcuts = { ...DEFAULT_SHORTCUTS };
-    registerGlobalShortcut();
+    registerGlobalShortcuts();
     persistSettings();
     refreshTrayMenu();
     return { ok: true, values: { ...shortcuts } };
